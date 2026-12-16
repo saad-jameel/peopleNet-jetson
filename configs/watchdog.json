@@ -1,0 +1,10 @@
+{
+  "temp_c_max": 85,
+  "ram_pct_max": 90,
+  "swap_mb_max": 500,
+  "fps_ratio_min": 0.5,
+  "fps_low_seconds": 10,
+  "breach_samples": 2,
+  "warmup_seconds": 20,
+  "stop_timeout_seconds": 20
+}

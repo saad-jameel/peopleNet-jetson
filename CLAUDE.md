@@ -72,7 +72,7 @@ Commit message: one line, `area: what changed`, ≤ 72 chars. No type prefix, no
 | Remote | Gets | How |
 |---|---|---|
 | `origin` (`saad-jameel/peopleNet-jetson`) | everything tracked | `git push origin <branch>` |
-| `aeyron` (`aeyron-tech/jetson-peopleNet-benchmark`) | `README.md`, `LICENSE`, `.gitignore`, `docs/`, `scripts/`, `configs/` | `git org` only, to a branch; merged by pull request |
+| `aeyron` (`aeyron-tech/jetson-peopleNet-benchmark`) | `README.md`, `LICENSE`, `.gitignore`, `docs/`, `scripts/`, `configs/`, `docker/` | `git org` only, to a branch; merged by pull request. Org default branch is `aey/chore/repo-layout` by owner decision; `main` also exists |
 
 Never on `aeyron`: `CLAUDE.md`, `.claude/`, `devdocs/`, `claudeWorkingDocs/`. A new code or setup folder is added to `PATHS` in `.git/push_org.sh` in the same change. The Jetson clone has one remote, `origin` = `git@github.com:aeyron-tech/jetson-peopleNet-benchmark.git` (SSH), and pulls the org code only.
 

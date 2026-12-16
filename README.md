@@ -7,7 +7,7 @@ Benchmarking NVIDIA PeopleNet on a Jetson Nano.
 | Order | File | What it gives you |
 |---|---|---|
 | 1 | `README.md` | this map |
-| 2 | `docs/` | how to run the benchmarks on the Jetson (empty so far) |
+| 2 | `docs/running.md` | how to run both pipelines and the watchdog on the Jetson |
 | 3 | `devdocs/` | results and decisions (empty so far) |
 
 ## Target
