@@ -11,6 +11,9 @@
 !/configs/
 !/configs/**
 
+!/docker/
+!/docker/**
+
 !/docs/
 !/docs/**
 
