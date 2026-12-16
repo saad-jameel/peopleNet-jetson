@@ -3,6 +3,7 @@ import argparse
 import csv
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -15,6 +16,12 @@ from watchdog import Watchdog, load_limits
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = {"peoplenet": "scripts/pipeline_peoplenet.py", "decode": "scripts/pipeline_decode.py"}
+CREDENTIALS = re.compile(r"(rtsps?://)[^/@\s]+@")
+
+
+def redact(text):
+    """rtsp://user:pass@host becomes rtsp://***@host."""
+    return CREDENTIALS.sub(r"\1***@", text)
 
 
 def read(path):
@@ -62,18 +69,13 @@ def run_one(mode, pipe_args, run_dir, a, limits):
     os.makedirs(run_dir)
     rel = os.path.relpath(run_dir, REPO)
     name = "pnb_" + os.path.basename(run_dir).replace(":", "")
-    meta = {"mode": mode, "pipeline_args": pipe_args, "target_fps": a.target_fps,
+    meta = {"mode": mode, "pipeline_args": [redact(x) for x in pipe_args], "target_fps": a.target_fps,
             "limits": limits, "started": time.strftime("%Y-%m-%d %H:%M:%S")}
     meta.update(board_state())
     with open(os.path.join(run_dir, "meta.json"), "w") as f:
         json.dump(meta, f, indent=2)
     if meta["other_containers"]:
         print("NOTE: other containers are running: " + ", ".join(meta["other_containers"]))
-
-    cmd = ["docker", "run", "--rm", "--name", name, "--runtime", "nvidia", "--network", "host",
-           "--oom-score-adj", "500", "-e", "PNB_OWNER=%d:%d" % (os.getuid(), os.getgid()),
-           "-v", REPO + ":/work", "-w", "/work", a.image,
-           "python3", SCRIPTS[mode]] + pipe_args + ["--run-dir", rel]
 
     stopping = threading.Event()
 
@@ -88,10 +90,15 @@ def run_one(mode, pipe_args, run_dir, a, limits):
     wd = Watchdog(run_dir, limits, lambda m: threading.Thread(target=stop, args=(m,)).start(),
                   os.path.join(run_dir, "pipeline.csv"), a.target_fps)
     wd.start()
+    cmd = ["docker", "run", "--rm", "--name", name, "--runtime", "nvidia", "--network", "host",
+           "--oom-score-adj", "500", "-e", "PNB_OWNER=%d:%d" % (os.getuid(), os.getgid()),
+           "-e", "PNB_T0=%.3f" % wd.t0, "-v", REPO + ":/work", "-w", "/work", a.image,
+           "python3", SCRIPTS[mode]] + pipe_args + ["--run-dir", rel]
     old = signal.signal(signal.SIGINT, lambda *_: threading.Thread(target=stop, args=("Ctrl+C",)).start())
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
     with open(os.path.join(run_dir, "pipeline.log"), "w") as log:
         for line in proc.stdout:
+            line = redact(line)
             sys.stdout.write(line)
             log.write(line)
     code = proc.wait()
@@ -139,7 +146,7 @@ def main():
     p = argparse.ArgumentParser(description="Run a pipeline in DeepStream Docker under the watchdog. "
                                             "Unknown options go to the pipeline script.")
     p.add_argument("mode", choices=["peoplenet", "decode"])
-    p.add_argument("--source", required=True)
+    p.add_argument("--source", required=True, action="append", help="repeat it or give a comma list")
     p.add_argument("--name", default="run")
     p.add_argument("--target-fps", type=float, default=20)
     p.add_argument("--limits", default=os.path.join(REPO, "configs/watchdog.json"))
@@ -149,7 +156,13 @@ def main():
     p.add_argument("--keep-up", type=float, default=0.95, help="ramp stops below this share of target fps")
     a, rest = p.parse_known_args()
     limits = load_limits(a.limits)
-    pipe_args = ["--source", repo_path(a.source)] + rest
+    sources = [x for s in a.source for x in s.split(",") if x]
+    if a.mode == "decode" and len(sources) > 1:
+        sys.exit("decode takes one --source; use --copies")
+    pipe_args = []
+    for x in sources:
+        pipe_args += ["--source", repo_path(x)]
+    pipe_args += rest
 
     if a.ramp:
         if a.mode != "decode":

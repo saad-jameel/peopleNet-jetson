@@ -60,7 +60,7 @@ def last_fps(stats_csv):
     if not rows:
         return None
     t = rows[-1]["t_s"]
-    return min(float(r["fps"]) for r in rows if r["t_s"] == t)
+    return min(float(r.get("output_fps") or r["fps"]) for r in rows if r["t_s"] == t)
 
 
 class Watchdog:
@@ -73,6 +73,7 @@ class Watchdog:
         self.reason = None
         self.strikes = {}
         self.fps_low_since = None
+        self.swap0 = None
         self.proc = None
         self.thread = None
 
@@ -116,8 +117,11 @@ class Watchdog:
         if "ram_pct" in r:
             self.strike("ram", r["ram_pct"] >= L["ram_pct_max"],
                         "RAM %.1f%% >= %s%%" % (r["ram_pct"], L["ram_pct_max"]))
-        self.strike("swap", r["swap_mb"] >= L["swap_mb_max"],
-                    "swap %d MB >= %s MB" % (r["swap_mb"], L["swap_mb_max"]))
+        if self.swap0 is None:
+            self.swap0 = r["swap_mb"]
+        grown = r["swap_mb"] - self.swap0
+        self.strike("swap", grown >= L["swap_mb_max"],
+                    "swap grew %d MB (from %d MB) >= %s MB" % (grown, self.swap0, L["swap_mb_max"]))
         if self.target_fps and self.stats_csv and r["t_s"] > L["warmup_seconds"]:
             fps = last_fps(self.stats_csv)
             floor = self.target_fps * L["fps_ratio_min"]
